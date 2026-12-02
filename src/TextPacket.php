@@ -179,6 +179,9 @@ class TextPacket extends DataPacket implements ClientboundPacket, ServerboundPac
 				}
 				$this->message = CommonTypes::getString($in);
 				$count = VarInt::readUnsignedInt($in);
+				if($count > 4){
+					throw new PacketDecodeException("List count exceeds allowed maximum");
+				}
 				for($i = 0; $i < $count; ++$i){
 					$this->parameters[] = CommonTypes::getString($in);
 				}
