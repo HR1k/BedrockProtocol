@@ -41,7 +41,11 @@ class ItemStackRequestPacket extends DataPacket implements ServerboundPacket{
 
 	protected function decodePayload(ByteBufferReader $in, int $protocolId) : void{
 		$this->requests = [];
-		for($i = 0, $len = VarInt::readUnsignedInt($in); $i < $len; ++$i){
+		$len = VarInt::readUnsignedInt($in);
+		if($len > 100){
+			throw new PacketDecodeException("Too many inventory requests");
+		}
+		for($i = 0; $i < $len; ++$i){
 			$this->requests[] = ItemStackRequest::read($in, $protocolId);
 		}
 	}
