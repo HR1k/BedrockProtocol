@@ -29,6 +29,8 @@ class BookEditPacket extends DataPacket implements ServerboundPacket{
 	public const TYPE_SWAP_PAGES = 3;
 	public const TYPE_SIGN_BOOK = 4;
 
+	private const MAX_PAGES = 50;
+
 	public int $type;
 	public int $inventorySlot;
 	public int $pageNumber;
@@ -51,21 +53,16 @@ class BookEditPacket extends DataPacket implements ServerboundPacket{
 		switch($this->type){
 			case self::TYPE_REPLACE_PAGE:
 			case self::TYPE_ADD_PAGE:
-				$this->pageNumber = $protocolId >= ProtocolInfo::PROTOCOL_1_26_0 ? VarInt::readSignedInt($in) : Byte::readUnsigned($in);
+				$this->pageNumber = self::readPageNumber($in, $protocolId);
 				$this->text = CommonTypes::getString($in);
 				$this->photoName = CommonTypes::getString($in);
 				break;
 			case self::TYPE_DELETE_PAGE:
-				$this->pageNumber = $protocolId >= ProtocolInfo::PROTOCOL_1_26_0 ? VarInt::readSignedInt($in) : Byte::readUnsigned($in);
+				$this->pageNumber = self::readPageNumber($in, $protocolId);
 				break;
 			case self::TYPE_SWAP_PAGES:
-				if($protocolId >= ProtocolInfo::PROTOCOL_1_26_0){
-					$this->pageNumber = VarInt::readSignedInt($in);
-					$this->secondaryPageNumber = VarInt::readSignedInt($in);
-				}else{
-					$this->pageNumber = Byte::readUnsigned($in);
-					$this->secondaryPageNumber = Byte::readUnsigned($in);
-				}
+				$this->pageNumber = self::readPageNumber($in, $protocolId);
+				$this->secondaryPageNumber = self::readPageNumber($in, $protocolId);
 				break;
 			case self::TYPE_SIGN_BOOK:
 				$this->title = CommonTypes::getString($in);
@@ -75,6 +72,14 @@ class BookEditPacket extends DataPacket implements ServerboundPacket{
 			default:
 				throw new PacketDecodeException("Unknown book edit type $this->type!");
 		}
+	}
+
+	private static function readPageNumber(ByteBufferReader $in, int $protocolId) : int{
+		$pageNumber = $protocolId >= ProtocolInfo::PROTOCOL_1_26_0 ? VarInt::readSignedInt($in) : Byte::readUnsigned($in);
+		if($pageNumber < 0 || $pageNumber >= self::MAX_PAGES){
+			throw new PacketDecodeException("Book page number out of range");
+		}
+		return $pageNumber;
 	}
 
 	protected function encodePayload(ByteBufferWriter $out, int $protocolId) : void{
@@ -90,7 +95,7 @@ class BookEditPacket extends DataPacket implements ServerboundPacket{
 			case self::TYPE_REPLACE_PAGE:
 			case self::TYPE_ADD_PAGE:
 				if($protocolId >= ProtocolInfo::PROTOCOL_1_26_0){
-					VarInt::writeUnsignedInt($out, $this->pageNumber);
+					VarInt::writeSignedInt($out, $this->pageNumber);
 				}else{
 					Byte::writeUnsigned($out, $this->pageNumber);
 				}
