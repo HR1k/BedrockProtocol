@@ -56,14 +56,23 @@ class ClientCacheBlobStatusPacket extends DataPacket implements ServerboundPacke
 
 	protected function decodePayload(ByteBufferReader $in, int $protocolId) : void{
 		$missCount = VarInt::readUnsignedInt($in);
+		if($missCount > 4095){
+			throw new PacketDecodeException("List count exceeds allowed maximum");
+		}
 		if($protocolId <= ProtocolInfo::PROTOCOL_1_26_20){
 			$hitCount = VarInt::readUnsignedInt($in);
+			if($hitCount > 4095){
+				throw new PacketDecodeException("List count exceeds allowed maximum");
+			}
 		}
 		for($i = 0; $i < $missCount; ++$i){
 			$this->missHashes[] = LE::readUnsignedLong($in);
 		}
 		if($protocolId >= ProtocolInfo::PROTOCOL_1_26_30){
 			$hitCount = VarInt::readUnsignedInt($in);
+			if($hitCount > 4095){
+				throw new PacketDecodeException("List count exceeds allowed maximum");
+			}
 		}
 		for($i = 0; $i < ($hitCount ?? 0); ++$i){
 			$this->hitHashes[] = LE::readUnsignedLong($in);
