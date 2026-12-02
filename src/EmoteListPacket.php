@@ -46,10 +46,7 @@ class EmoteListPacket extends DataPacket implements ClientboundPacket, Serverbou
 
 	protected function decodePayload(ByteBufferReader $in, int $protocolId) : void{
 		$this->playerActorRuntimeId = CommonTypes::getActorRuntimeId($in);
-		$this->emoteIds = [];
-		for($i = 0, $len = VarInt::readUnsignedInt($in); $i < $len; ++$i){
-			$this->emoteIds[] = CommonTypes::getUUID($in);
-		}
+		$this->emoteIds = CommonTypes::readList($in, CommonTypes::getUUID(...), 6);
 	}
 
 	protected function encodePayload(ByteBufferWriter $out, int $protocolId) : void{
