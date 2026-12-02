@@ -38,6 +38,9 @@ class PurchaseReceiptPacket extends DataPacket implements ServerboundPacket{
 
 	protected function decodePayload(ByteBufferReader $in, int $protocolId) : void{
 		$count = VarInt::readUnsignedInt($in);
+		if($count > 10000){
+			throw new PacketDecodeException("List count exceeds allowed maximum");
+		}
 		for($i = 0; $i < $count; ++$i){
 			$this->entries[] = CommonTypes::getString($in);
 		}

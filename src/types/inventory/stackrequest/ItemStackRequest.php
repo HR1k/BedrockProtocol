@@ -109,7 +109,7 @@ final class ItemStackRequest{
 				$typeId = ItemStackRequestActionType::fromLegacyId($legacyTypeId) ?? throw new PacketDecodeException("Unhandled item stack request action type $legacyTypeId");
 			}
 			return self::readAction($in, $protocolId, $typeId);
-		});
+		}, 100);
 		$filterStrings = CommonTypes::readList($in, CommonTypes::getString(...));
 		$filterStringCause = LE::readSignedInt($in);
 		return new self($requestId, $actions, $filterStrings, $filterStringCause);

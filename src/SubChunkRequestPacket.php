@@ -63,7 +63,11 @@ class SubChunkRequestPacket extends DataPacket implements ServerboundPacket{
 		}
 
 		$this->entries = [];
-		for($i = 0, $count = $protocolId >= ProtocolInfo::PROTOCOL_1_26_30 ? VarInt::readUnsignedInt($in) : LE::readUnsignedInt($in); $i < $count; $i++){
+		$count = $protocolId >= ProtocolInfo::PROTOCOL_1_26_30 ? VarInt::readUnsignedInt($in) : LE::readUnsignedInt($in);
+		if($count > 8192){
+			throw new PacketDecodeException("List count exceeds allowed maximum");
+		}
+		for($i = 0; $i < $count; $i++){
 			$this->entries[] = SubChunkPositionOffset::read($in);
 		}
 
