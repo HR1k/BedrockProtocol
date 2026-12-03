@@ -400,12 +400,13 @@ final class CommonTypes{
 	}
 
 	private static function putItemStackHeader(ByteBufferWriter $out, ItemStack $itemStack) : bool{
-		if($itemStack->getId() === 0){
+		$id = $itemStack->getId();
+		if($id === 0){
 			VarInt::writeSignedInt($out, 0);
 			return false;
 		}
 
-		VarInt::writeSignedInt($out, $itemStack->getId());
+		VarInt::writeSignedInt($out, $id);
 		LE::writeUnsignedShort($out, $itemStack->getCount());
 		VarInt::writeUnsignedInt($out, $itemStack->getMeta());
 
@@ -490,10 +491,11 @@ final class CommonTypes{
 
 		$itemStack = $itemStackWrapper->getItemStack();
 		if(self::putItemStackHeader($out, $itemStack)){
-			$hasNetId = $itemStackWrapper->getStackId() !== 0;
+			$stackId = $itemStackWrapper->getStackId();
+			$hasNetId = $stackId !== 0;
 			self::putBool($out, $hasNetId);
 			if($hasNetId){
-				self::writeServerItemStackId($out, $itemStackWrapper->getStackId());
+				self::writeServerItemStackId($out, $stackId);
 			}
 
 			self::putItemStackFooter($out, $itemStack);
@@ -528,20 +530,23 @@ final class CommonTypes{
 	}
 
 	public static function putNetworkItemStackDescriptor(ByteBufferWriter $out, int $protocolId, ItemStackWrapper $itemStackWrapper) : void{
-		LE::writeSignedShort($out, $itemStackWrapper->getItemStack()->getId());
-		LE::writeUnsignedShort($out, $itemStackWrapper->getItemStack()->getCount());
-		VarInt::writeUnsignedInt($out, $itemStackWrapper->getItemStack()->getMeta());
+		$itemStack = $itemStackWrapper->getItemStack();
+		LE::writeSignedShort($out, $itemStack->getId());
+		LE::writeUnsignedShort($out, $itemStack->getCount());
+		VarInt::writeUnsignedInt($out, $itemStack->getMeta());
 
-		self::putBool($out, $hasNetId = $itemStackWrapper->getStackId() !== 0);
+		$stackId = $itemStackWrapper->getStackId();
+		$hasNetId = $stackId !== 0;
+		self::putBool($out, $hasNetId);
 		if($hasNetId){
 			if($protocolId < ProtocolInfo::PROTOCOL_1_26_40){
 				VarInt::writeUnsignedInt($out, $itemStackWrapper->getStackIdVariant());
 			}
-			VarInt::writeSignedInt($out, $itemStackWrapper->getStackId());
+			VarInt::writeSignedInt($out, $stackId);
 		}
 
-		VarInt::writeUnsignedInt($out, $itemStackWrapper->getItemStack()->getBlockRuntimeId());
-		self::putString($out, $itemStackWrapper->getItemStack()->getRawExtraData());
+		VarInt::writeUnsignedInt($out, $itemStack->getBlockRuntimeId());
+		self::putString($out, $itemStack->getRawExtraData());
 	}
 
 	/**
@@ -703,13 +708,14 @@ final class CommonTypes{
 	public static function getEntityMetadata(ByteBufferReader $in, int $protocolId) : array{
 		$count = VarInt::readUnsignedInt($in);
 		$data = [];
+		$hasInnerType = $protocolId >= ProtocolInfo::PROTOCOL_1_26_40;
 		for($i = 0; $i < $count; ++$i){
 			$key = VarInt::readUnsignedInt($in);
 			if(isset($data[$key])){
 				throw new PacketDecodeException("Duplicate entity metadata key $key");
 			}
 			$type = VarInt::readUnsignedInt($in);
-			if($protocolId >= ProtocolInfo::PROTOCOL_1_26_40){
+			if($hasInnerType){
 				$innerType = Byte::readUnsigned($in);
 				if($type !== $innerType){
 					throw new PacketDecodeException("Entity metadata type mismatch: expected $type, got $innerType");
@@ -747,13 +753,20 @@ final class CommonTypes{
 	 */
 	public static function putEntityMetadata(ByteBufferWriter $out, int $protocolId, array $metadata) : void{
 		VarInt::writeUnsignedInt($out, count($metadata));
-		foreach($metadata as $key => $d){
-			VarInt::writeUnsignedInt($out, $key);
-			VarInt::writeUnsignedInt($out, $d->getTypeId());
-			if($protocolId >= ProtocolInfo::PROTOCOL_1_26_40){
-				Byte::writeUnsigned($out, $d->getTypeId());
+		if($protocolId >= ProtocolInfo::PROTOCOL_1_26_40){
+			foreach($metadata as $key => $d){
+				$typeId = $d->getTypeId();
+				VarInt::writeUnsignedInt($out, $key);
+				VarInt::writeUnsignedInt($out, $typeId);
+				Byte::writeUnsigned($out, $typeId);
+				$d->write($out);
 			}
-			$d->write($out);
+		}else{
+			foreach($metadata as $key => $d){
+				VarInt::writeUnsignedInt($out, $key);
+				VarInt::writeUnsignedInt($out, $d->getTypeId());
+				$d->write($out);
+			}
 		}
 	}
 
