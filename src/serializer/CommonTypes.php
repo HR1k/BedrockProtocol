@@ -82,6 +82,7 @@ use function strrev;
 use function substr;
 
 final class CommonTypes{
+	private const MAX_ENTITY_METADATA_ENTRIES = 512;
 
 	private function __construct(){
 		//NOOP
@@ -702,6 +703,9 @@ final class CommonTypes{
 	 */
 	public static function getEntityMetadata(ByteBufferReader $in, int $protocolId) : array{
 		$count = VarInt::readUnsignedInt($in);
+		if($count > self::MAX_ENTITY_METADATA_ENTRIES){
+			throw new PacketDecodeException("List count exceeds allowed maximum");
+		}
 		$data = [];
 		for($i = 0; $i < $count; ++$i){
 			$key = VarInt::readUnsignedInt($in);

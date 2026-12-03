@@ -25,6 +25,8 @@ use pocketmine\network\mcpe\protocol\ProtocolInfo;
 use pocketmine\network\mcpe\protocol\serializer\CommonTypes;
 
 final class ItemStackRequest{
+	private const MAX_FILTER_STRINGS = 1024;
+
 	/**
 	 * @param ItemStackRequestAction[] $actions
 	 * @param string[]                 $filterStrings
@@ -110,7 +112,7 @@ final class ItemStackRequest{
 			}
 			return self::readAction($in, $protocolId, $typeId);
 		}, 100);
-		$filterStrings = CommonTypes::readList($in, CommonTypes::getString(...));
+		$filterStrings = CommonTypes::readList($in, CommonTypes::getString(...), self::MAX_FILTER_STRINGS);
 		$filterStringCause = LE::readSignedInt($in);
 		return new self($requestId, $actions, $filterStrings, $filterStringCause);
 	}
