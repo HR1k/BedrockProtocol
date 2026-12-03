@@ -56,6 +56,9 @@ class PlayerVideoCapturePacket extends DataPacket implements ClientboundPacket{
 		if($this->recording){
 			$this->frameRate = LE::readUnsignedInt($in);
 			$this->filePrefix = CommonTypes::getString($in);
+		}else{
+			$this->frameRate = null;
+			$this->filePrefix = null;
 		}
 	}
 

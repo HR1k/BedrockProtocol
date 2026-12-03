@@ -178,10 +178,12 @@ class BiomeDefinitionListPacket extends DataPacket implements ClientboundPacket{
 		}
 
 		$this->legacyDefinitions = null;
+		$this->definitionData = [];
 		for($i = 0, $count = VarInt::readUnsignedInt($in); $i < $count; ++$i){
 			$this->definitionData[] = BiomeDefinitionData::read($in, $protocolId);
 		}
 
+		$this->strings = [];
 		for($i = 0, $count = VarInt::readUnsignedInt($in); $i < $count; ++$i){
 			$this->strings[] = CommonTypes::getString($in);
 		}

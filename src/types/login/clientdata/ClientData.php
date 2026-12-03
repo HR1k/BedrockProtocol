@@ -171,6 +171,9 @@ final class ClientData{
 	/** @required */
 	public string $SkinResourcePatch;
 
+	/** >= 1.26.65 */
+	public int $TextFilteringDebugTimeoutMilliSeconds = 0;
+
 	/** @required */
 	public string $ThirdPartyName;
 
