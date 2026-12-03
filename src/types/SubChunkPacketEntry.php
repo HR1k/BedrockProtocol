@@ -74,22 +74,22 @@ final class SubChunkPacketEntry{
 
 		$requestResult = Byte::readUnsigned($in);
 
-		$data = CommonTypes::readOptional($in, CommonTypes::getString(...));
+		$data = CommonTypes::getBool($in) ? CommonTypes::getString($in) : null;
 
 		$heightMapType = Byte::readUnsigned($in);
-		$heightMapData = CommonTypes::readOptional($in, static fn(ByteBufferReader $in) => SubChunkPacketHeightMapInfo::read($in, $protocolId));
+		$heightMapData = CommonTypes::getBool($in) ? SubChunkPacketHeightMapInfo::read($in, $protocolId) : null;
 		if($heightMapType === SubChunkPacketHeightMapType::DATA && $heightMapData === null){
 			throw new PacketDecodeException("Heightmap data type is DATA but no heightmap data was provided");
 		}
 
 		$renderHeightMapType = Byte::readUnsigned($in);
-		$renderHeightMapData = CommonTypes::readOptional($in, static fn(ByteBufferReader $in) => SubChunkPacketHeightMapInfo::read($in, $protocolId));
+		$renderHeightMapData = CommonTypes::getBool($in) ? SubChunkPacketHeightMapInfo::read($in, $protocolId) : null;
 		if($renderHeightMapType === SubChunkPacketHeightMapType::DATA && $renderHeightMapData === null){
 			//TODO: probably COPIED should bail if the first heightmap isn't provided somehow?
 			throw new PacketDecodeException("Render heightmap data type is DATA but no render heightmap data was provided");
 		}
 
-		$blobHash = CommonTypes::readOptional($in, LE::readUnsignedLong(...));
+		$blobHash = CommonTypes::getBool($in) ? LE::readUnsignedLong($in) : null;
 
 		return new self(
 			$offset,
@@ -167,15 +167,35 @@ final class SubChunkPacketEntry{
 
 		Byte::writeUnsigned($out, $this->requestResult);
 
-		CommonTypes::writeOptional($out, $this->terrainData, CommonTypes::putString(...));
+		if($this->terrainData !== null){
+			CommonTypes::putBool($out, true);
+			CommonTypes::putString($out, $this->terrainData);
+		}else{
+			CommonTypes::putBool($out, false);
+		}
 
 		Byte::writeUnsigned($out, $this->heightMapType);
-		CommonTypes::writeOptional($out, $this->heightMapData, static fn(ByteBufferWriter $out, SubChunkPacketHeightMapInfo $v) => $v->write($out, $protocolId));
+		if($this->heightMapData !== null){
+			CommonTypes::putBool($out, true);
+			$this->heightMapData->write($out, $protocolId);
+		}else{
+			CommonTypes::putBool($out, false);
+		}
 
 		Byte::writeUnsigned($out, $this->renderHeightMapType);
-		CommonTypes::writeOptional($out, $this->renderHeightMapData, static fn(ByteBufferWriter $out, SubChunkPacketHeightMapInfo $v) => $v->write($out, $protocolId));
+		if($this->renderHeightMapData !== null){
+			CommonTypes::putBool($out, true);
+			$this->renderHeightMapData->write($out, $protocolId);
+		}else{
+			CommonTypes::putBool($out, false);
+		}
 
-		CommonTypes::writeOptional($out, $this->usedBlobHash, LE::writeUnsignedLong(...));
+		if($this->usedBlobHash !== null){
+			CommonTypes::putBool($out, true);
+			LE::writeUnsignedLong($out, $this->usedBlobHash);
+		}else{
+			CommonTypes::putBool($out, false);
+		}
 	}
 
 	private function writeLegacy(ByteBufferWriter $out, int $protocolId, bool $cacheEnabled) : void{

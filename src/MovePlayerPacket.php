@@ -113,7 +113,7 @@ class MovePlayerPacket extends DataPacket implements ClientboundPacket, Serverbo
 		$this->onGround = CommonTypes::getBool($in);
 		$this->ridingActorRuntimeId = CommonTypes::getActorRuntimeId($in);
 		if($protocolId >= ProtocolInfo::PROTOCOL_1_26_40){
-			$this->telemetryData = CommonTypes::readOptional($in, MovePlayerTeleportData::read(...));
+			$this->telemetryData = CommonTypes::getBool($in) ? MovePlayerTeleportData::read($in) : null;
 		}elseif($this->mode === MovePlayerPacket::MODE_TELEPORT){
 			$teleportCause = LE::readSignedInt($in);
 			$teleportItem = LE::readSignedInt($in);
@@ -134,7 +134,12 @@ class MovePlayerPacket extends DataPacket implements ClientboundPacket, Serverbo
 		CommonTypes::putBool($out, $this->onGround);
 		CommonTypes::putActorRuntimeId($out, $this->ridingActorRuntimeId);
 		if($protocolId >= ProtocolInfo::PROTOCOL_1_26_40){
-			CommonTypes::writeOptional($out, $this->telemetryData, static fn(ByteBufferWriter $out, MovePlayerTeleportData $data) => $data->write($out));
+			if($this->telemetryData !== null){
+				CommonTypes::putBool($out, true);
+				$this->telemetryData->write($out);
+			}else{
+				CommonTypes::putBool($out, false);
+			}
 		}elseif($this->mode === MovePlayerPacket::MODE_TELEPORT){
 			LE::writeSignedInt($out, $this->telemetryData?->getCause() ?? 0);
 			LE::writeSignedInt($out, $this->telemetryData?->getSourceActorType() ?? 0);

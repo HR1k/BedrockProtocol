@@ -103,16 +103,6 @@ class MoveActorDeltaPacket extends DataPacket implements ClientboundPacket{
 	}
 
 	/** @throws DataDecodeException */
-	private function maybeReadCoord(ByteBufferReader $in) : ?float{
-		return CommonTypes::readOptional($in, LE::readFloat(...));
-	}
-
-	/** @throws DataDecodeException */
-	private function maybeReadRotation(ByteBufferReader $in) : ?float{
-		return CommonTypes::readOptional($in, CommonTypes::getRotationByte(...));
-	}
-
-	/** @throws DataDecodeException */
 	private static function legacyMaybeReadCoord(int $flags, int $flag, ByteBufferReader $in) : ?float{
 		if(($flags & $flag) !== 0){
 			return LE::readFloat($in);
@@ -131,12 +121,12 @@ class MoveActorDeltaPacket extends DataPacket implements ClientboundPacket{
 	protected function decodePayload(ByteBufferReader $in, int $protocolId) : void{
 		$this->actorRuntimeId = CommonTypes::getActorRuntimeId($in);
 		if($protocolId >= ProtocolInfo::PROTOCOL_1_26_40){
-			$this->xPos = $this->maybeReadCoord($in);
-			$this->yPos = $this->maybeReadCoord($in);
-			$this->zPos = $this->maybeReadCoord($in);
-			$this->pitch = $this->maybeReadRotation($in);
-			$this->yaw = $this->maybeReadRotation($in);
-			$this->headYaw = $this->maybeReadRotation($in);
+			$this->xPos = CommonTypes::getBool($in) ? LE::readFloat($in) : null;
+			$this->yPos = CommonTypes::getBool($in) ? LE::readFloat($in) : null;
+			$this->zPos = CommonTypes::getBool($in) ? LE::readFloat($in) : null;
+			$this->pitch = CommonTypes::getBool($in) ? CommonTypes::getRotationByte($in) : null;
+			$this->yaw = CommonTypes::getBool($in) ? CommonTypes::getRotationByte($in) : null;
+			$this->headYaw = CommonTypes::getBool($in) ? CommonTypes::getRotationByte($in) : null;
 			$this->onGround = CommonTypes::getBool($in);
 			$this->teleport = CommonTypes::getBool($in);
 			$this->forceMoveLocalEntity = CommonTypes::getBool($in);
@@ -159,23 +149,45 @@ class MoveActorDeltaPacket extends DataPacket implements ClientboundPacket{
 		}
 	}
 
-	private function maybeWriteCoord(?float $val, ByteBufferWriter $out) : void{
-		CommonTypes::writeOptional($out, $val, LE::writeFloat(...));
-	}
-
-	private function maybeWriteRotation(?float $val, ByteBufferWriter $out) : void{
-		CommonTypes::writeOptional($out, $val, CommonTypes::putRotationByte(...));
-	}
-
 	protected function encodePayload(ByteBufferWriter $out, int $protocolId) : void{
 		CommonTypes::putActorRuntimeId($out, $this->actorRuntimeId);
 		if($protocolId >= ProtocolInfo::PROTOCOL_1_26_40){
-			$this->maybeWriteCoord($this->xPos, $out);
-			$this->maybeWriteCoord($this->yPos, $out);
-			$this->maybeWriteCoord($this->zPos, $out);
-			$this->maybeWriteRotation($this->pitch, $out);
-			$this->maybeWriteRotation($this->yaw, $out);
-			$this->maybeWriteRotation($this->headYaw, $out);
+			if($this->xPos !== null){
+				CommonTypes::putBool($out, true);
+				LE::writeFloat($out, $this->xPos);
+			}else{
+				CommonTypes::putBool($out, false);
+			}
+			if($this->yPos !== null){
+				CommonTypes::putBool($out, true);
+				LE::writeFloat($out, $this->yPos);
+			}else{
+				CommonTypes::putBool($out, false);
+			}
+			if($this->zPos !== null){
+				CommonTypes::putBool($out, true);
+				LE::writeFloat($out, $this->zPos);
+			}else{
+				CommonTypes::putBool($out, false);
+			}
+			if($this->pitch !== null){
+				CommonTypes::putBool($out, true);
+				CommonTypes::putRotationByte($out, $this->pitch);
+			}else{
+				CommonTypes::putBool($out, false);
+			}
+			if($this->yaw !== null){
+				CommonTypes::putBool($out, true);
+				CommonTypes::putRotationByte($out, $this->yaw);
+			}else{
+				CommonTypes::putBool($out, false);
+			}
+			if($this->headYaw !== null){
+				CommonTypes::putBool($out, true);
+				CommonTypes::putRotationByte($out, $this->headYaw);
+			}else{
+				CommonTypes::putBool($out, false);
+			}
 			CommonTypes::putBool($out, $this->onGround);
 			CommonTypes::putBool($out, $this->teleport);
 			CommonTypes::putBool($out, $this->forceMoveLocalEntity);

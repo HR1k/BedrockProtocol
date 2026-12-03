@@ -66,7 +66,7 @@ class AnimatePacket extends DataPacket implements ClientboundPacket, Serverbound
 			$this->data = LE::readFloat($in);
 		}
 		if($protocolId >= ProtocolInfo::PROTOCOL_1_21_130){
-			$this->swingSource = CommonTypes::readOptional($in, CommonTypes::getString(...));
+			$this->swingSource = CommonTypes::getBool($in) ? CommonTypes::getString($in) : null;
 		}
 		if($protocolId >= ProtocolInfo::PROTOCOL_1_26_60){
 			$this->hand = CommonTypes::readHandSlot($in);
@@ -84,7 +84,12 @@ class AnimatePacket extends DataPacket implements ClientboundPacket, Serverbound
 			LE::writeFloat($out, $this->data);
 		}
 		if($protocolId >= ProtocolInfo::PROTOCOL_1_21_130){
-			CommonTypes::writeOptional($out, $this->swingSource, CommonTypes::putString(...));
+			if($this->swingSource !== null){
+				CommonTypes::putBool($out, true);
+				CommonTypes::putString($out, $this->swingSource);
+			}else{
+				CommonTypes::putBool($out, false);
+			}
 		}
 		if($protocolId >= ProtocolInfo::PROTOCOL_1_26_60){
 			CommonTypes::writeHandSlot($out, $this->hand);
