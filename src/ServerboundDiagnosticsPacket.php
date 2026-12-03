@@ -27,6 +27,10 @@ use pocketmine\network\mcpe\protocol\types\WhiskerScopeDataSummary;
 class ServerboundDiagnosticsPacket extends DataPacket implements ServerboundPacket{
 	public const NETWORK_ID = ProtocolInfo::SERVERBOUND_DIAGNOSTICS_PACKET;
 
+	private const MAX_ENTITY_DIAGNOSTICS = 1024;
+	private const MAX_SYSTEM_DIAGNOSTICS = 1024;
+	private const MAX_SYSTEM_CATEGORIES = 1024;
+
 	private float $avgFps;
 	private float $avgServerSimTickTimeMS;
 	private float $avgClientSimTickTimeMS;
@@ -173,14 +177,14 @@ class ServerboundDiagnosticsPacket extends DataPacket implements ServerboundPack
 			$this->memoryCategoryValues = CommonTypes::readList($in, MemoryCategoryCounter::read(...), 111);
 
 			if($protocolId >= ProtocolInfo::PROTOCOL_1_26_20){
-				$this->entityDiagnostics = CommonTypes::readList($in, static fn(ByteBufferReader $in) => EntityDiagnosticTimingInfo::read($in, $protocolId));
-				$this->systemDiagnostics = CommonTypes::readList($in, SystemDiagnosticTimingInfo::read(...));
+				$this->entityDiagnostics = CommonTypes::readList($in, static fn(ByteBufferReader $in) => EntityDiagnosticTimingInfo::read($in, $protocolId), self::MAX_ENTITY_DIAGNOSTICS);
+				$this->systemDiagnostics = CommonTypes::readList($in, SystemDiagnosticTimingInfo::read(...), self::MAX_SYSTEM_DIAGNOSTICS);
 
 				if($protocolId >= ProtocolInfo::PROTOCOL_1_26_40){
 					if($protocolId >= ProtocolInfo::PROTOCOL_1_26_60){
-						$this->systemCategories = CommonTypes::readOptional($in, static fn(ByteBufferReader $in) => CommonTypes::readList($in, SystemCategory::read(...)));
+						$this->systemCategories = CommonTypes::readOptional($in, static fn(ByteBufferReader $in) => CommonTypes::readList($in, SystemCategory::read(...), self::MAX_SYSTEM_CATEGORIES));
 					}else{
-						$this->systemCategories = CommonTypes::readList($in, SystemCategory::read(...));
+						$this->systemCategories = CommonTypes::readList($in, SystemCategory::read(...), self::MAX_SYSTEM_CATEGORIES);
 					}
 				}
 

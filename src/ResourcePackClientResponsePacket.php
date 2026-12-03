@@ -40,6 +40,7 @@ class ResourcePackClientResponsePacket extends DataPacket implements Serverbound
 	 * shifted up by one (REFUSED = 1 ... COMPLETED = 4).
 	 */
 	private const LEGACY_STATUS_OFFSET = 1;
+	private const MAX_PACK_IDS = 1024;
 
 	public ResourcePackClientResponseStatus $status;
 	/** @var string[] */
@@ -66,13 +67,20 @@ class ResourcePackClientResponsePacket extends DataPacket implements Serverbound
 
 			if($this->status === ResourcePackClientResponseStatus::SEND_PACKS){
 				$this->packIds = [];
-				for($i = 0, $count = VarInt::readUnsignedInt($in); $i < $count; ++$i){
+				$count = VarInt::readUnsignedInt($in);
+				if($count > self::MAX_PACK_IDS){
+					throw new PacketDecodeException("List count exceeds allowed maximum");
+				}
+				for($i = 0; $i < $count; ++$i){
 					$this->packIds[] = CommonTypes::getString($in);
 				}
 			}
 		}else{
 			$this->status = ResourcePackClientResponseStatus::fromOrdinal(Byte::readUnsigned($in) - self::LEGACY_STATUS_OFFSET);
 			$entryCount = LE::readUnsignedShort($in);
+			if($entryCount > self::MAX_PACK_IDS){
+				throw new PacketDecodeException("List count exceeds allowed maximum");
+			}
 			$this->packIds = [];
 			while($entryCount-- > 0){
 				$this->packIds[] = CommonTypes::getString($in);
