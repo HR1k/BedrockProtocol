@@ -17,6 +17,7 @@ namespace pocketmine\network\mcpe\protocol;
 use pmmp\encoding\ByteBufferReader;
 use pmmp\encoding\ByteBufferWriter;
 use pocketmine\network\mcpe\protocol\serializer\CommonTypes;
+use pocketmine\network\mcpe\protocol\types\inventory\ItemStack;
 use pocketmine\network\mcpe\protocol\types\inventory\ItemStackWrapper;
 
 class MobArmorEquipmentPacket extends DataPacket implements ClientboundPacket, ServerboundPacket{
@@ -60,6 +61,8 @@ class MobArmorEquipmentPacket extends DataPacket implements ClientboundPacket, S
 			$this->feet = CommonTypes::getItemStackWrapper($in, $protocolId);
 			if($protocolId >= ProtocolInfo::PROTOCOL_1_21_20){
 				$this->body = CommonTypes::getItemStackWrapper($in, $protocolId);
+			}else{
+				$this->body = ItemStackWrapper::legacy(ItemStack::null());
 			}
 		}
 	}

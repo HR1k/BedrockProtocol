@@ -27,9 +27,9 @@ class InventorySlotPacket extends DataPacket implements ClientboundPacket{
 
 	public int $windowId;
 	public int $inventorySlot;
-	public ?FullContainerName $containerName;
-	public int $dynamicContainerSize;
-	public ?ItemStackWrapper $storage;
+	public ?FullContainerName $containerName = null;
+	public int $dynamicContainerSize = 0;
+	public ?ItemStackWrapper $storage = null;
 	public ItemStackWrapper $item;
 
 	/**

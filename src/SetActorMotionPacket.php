@@ -41,9 +41,7 @@ class SetActorMotionPacket extends DataPacket implements ClientboundPacket, Serv
 	protected function decodePayload(ByteBufferReader $in, int $protocolId) : void{
 		$this->actorRuntimeId = CommonTypes::getActorRuntimeId($in);
 		$this->motion = CommonTypes::getVector3($in);
-		if($protocolId >= ProtocolInfo::PROTOCOL_1_20_70){
-			$this->tick = VarInt::readUnsignedLong($in);
-		}
+		$this->tick = $protocolId >= ProtocolInfo::PROTOCOL_1_20_70 ? VarInt::readUnsignedLong($in) : 0;
 	}
 
 	protected function encodePayload(ByteBufferWriter $out, int $protocolId) : void{

@@ -42,9 +42,7 @@ class DisconnectPacket extends DataPacket implements ClientboundPacket, Serverbo
 	}
 
 	protected function decodePayload(ByteBufferReader $in, int $protocolId) : void{
-		if($protocolId >= ProtocolInfo::PROTOCOL_1_20_40){
-			$this->reason = VarInt::readSignedInt($in);
-		}
+		$this->reason = $protocolId >= ProtocolInfo::PROTOCOL_1_20_40 ? VarInt::readSignedInt($in) : 0;
 
 		if($protocolId >= ProtocolInfo::PROTOCOL_1_26_20){
 			$type = VarInt::readUnsignedInt($in);
@@ -53,9 +51,7 @@ class DisconnectPacket extends DataPacket implements ClientboundPacket, Serverbo
 		}
 
 		$this->message = $type === 0 ? CommonTypes::getString($in) : null;
-		if($protocolId >= ProtocolInfo::PROTOCOL_1_21_20){
-			$this->filteredMessage = $type === 0 ? CommonTypes::getString($in) : null;
-		}
+		$this->filteredMessage = $protocolId >= ProtocolInfo::PROTOCOL_1_21_20 && $type === 0 ? CommonTypes::getString($in) : null;
 	}
 
 	protected function encodePayload(ByteBufferWriter $out, int $protocolId) : void{

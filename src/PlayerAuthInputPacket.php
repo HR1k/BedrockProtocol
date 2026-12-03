@@ -309,8 +309,11 @@ class PlayerAuthInputPacket extends DataPacket implements ServerboundPacket{
 		$this->interactionMode = InteractionMode::fromPacket($protocolId >= ProtocolInfo::PROTOCOL_1_26_40 ? VarInt::readSignedInt($in) : VarInt::readUnsignedInt($in));
 		if($protocolId >= ProtocolInfo::PROTOCOL_1_21_40){
 			$this->interactRotation = CommonTypes::getVector2($in);
-		}elseif($this->playMode === PlayMode::REALITY){
-			$this->vrGazeDirection = CommonTypes::getVector3($in);
+		}else{
+			$this->interactRotation = new Vector2(0, 0);
+			if($this->playMode === PlayMode::REALITY){
+				$this->vrGazeDirection = CommonTypes::getVector3($in);
+			}
 		}
 		$this->tick = VarInt::readUnsignedLong($in);
 		$this->delta = CommonTypes::getVector3($in);
@@ -361,7 +364,12 @@ class PlayerAuthInputPacket extends DataPacket implements ServerboundPacket{
 			$this->cameraOrientation = CommonTypes::getVector3($in);
 			if($protocolId >= ProtocolInfo::PROTOCOL_1_21_50){
 				$this->rawMove = CommonTypes::getVector2($in);
+			}else{
+				$this->rawMove = new Vector2(0, 0);
 			}
+		}else{
+			$this->cameraOrientation = new Vector3(0, 0, 0);
+			$this->rawMove = new Vector2(0, 0);
 		}
 	}
 
