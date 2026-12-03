@@ -49,10 +49,12 @@ class InventoryContentPacket extends DataPacket implements ClientboundPacket{
 	protected function decodePayload(ByteBufferReader $in, int $protocolId) : void{
 		$this->windowId = VarInt::readUnsignedInt($in);
 		$count = VarInt::readUnsignedInt($in);
-		for($i = 0; $i < $count; ++$i){
-			if($protocolId >= ProtocolInfo::PROTOCOL_1_26_30){
+		if($protocolId >= ProtocolInfo::PROTOCOL_1_26_30){
+			for($i = 0; $i < $count; ++$i){
 				$this->items[] = CommonTypes::getNetworkItemStackDescriptor($in, $protocolId);
-			}else{
+			}
+		}else{
+			for($i = 0; $i < $count; ++$i){
 				$this->items[] = CommonTypes::getItemStackWrapper($in, $protocolId);
 			}
 		}
@@ -73,10 +75,12 @@ class InventoryContentPacket extends DataPacket implements ClientboundPacket{
 	protected function encodePayload(ByteBufferWriter $out, int $protocolId) : void{
 		VarInt::writeUnsignedInt($out, $this->windowId);
 		VarInt::writeUnsignedInt($out, count($this->items));
-		foreach($this->items as $item){
-			if($protocolId >= ProtocolInfo::PROTOCOL_1_26_30){
+		if($protocolId >= ProtocolInfo::PROTOCOL_1_26_30){
+			foreach($this->items as $item){
 				CommonTypes::putNetworkItemStackDescriptor($out, $protocolId, $item);
-			}else{
+			}
+		}else{
+			foreach($this->items as $item){
 				CommonTypes::putItemStackWrapper($out, $protocolId, $item);
 			}
 		}

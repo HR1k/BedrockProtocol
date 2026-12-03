@@ -87,8 +87,9 @@ class PacketBatch{
 	 * @phpstan-param list<Packet> $packets
 	 */
 	final public static function encodePackets(ByteBufferWriter $out, int $protocolId, array $packets) : void{
+		$serializer = new ByteBufferWriter();
 		foreach($packets as $packet){
-			$serializer = new ByteBufferWriter();
+			$serializer->clear();
 			$packet->encode($serializer, $protocolId);
 			//this may require a copy, so don't call it twice
 			$packetBuffer = $serializer->getData();

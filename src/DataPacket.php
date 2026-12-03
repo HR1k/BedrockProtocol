@@ -19,6 +19,9 @@ use pmmp\encoding\ByteBufferWriter;
 use pmmp\encoding\DataDecodeException;
 use pmmp\encoding\VarInt;
 use function get_class;
+use function str_contains;
+use function strrpos;
+use function substr;
 
 abstract class DataPacket implements Packet{
 
@@ -38,7 +41,12 @@ abstract class DataPacket implements Packet{
 	}
 
 	public function getName() : string{
-		return (new \ReflectionClass($this))->getShortName();
+		$class = static::class;
+		if(str_contains($class, "\0")){
+			return (new \ReflectionClass($this))->getShortName();
+		}
+		$pos = strrpos($class, '\\');
+		return $pos !== false ? substr($class, $pos + 1) : $class;
 	}
 
 	public function canBeSentBeforeLogin() : bool{
