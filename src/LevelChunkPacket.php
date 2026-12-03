@@ -141,7 +141,7 @@ class LevelChunkPacket extends DataPacket implements ClientboundPacket{
 
 		if($protocolId >= ProtocolInfo::PROTOCOL_1_26_40){
 			$this->subChunkCount = VarInt::readUnsignedInt($in);
-			$this->subChunkRequestLimit = CommonTypes::readOptional($in, VarInt::readSignedInt(...));
+			$this->subChunkRequestLimit = CommonTypes::getBool($in) ? VarInt::readSignedInt($in) : null;
 
 			$this->cacheEnabled = CommonTypes::getBool($in);
 			$this->usedBlobHashes = $this->readBlobHashes($in);
@@ -198,7 +198,12 @@ class LevelChunkPacket extends DataPacket implements ClientboundPacket{
 
 		if($protocolId >= ProtocolInfo::PROTOCOL_1_26_40){
 			VarInt::writeUnsignedInt($out, $this->subChunkCount);
-			CommonTypes::writeOptional($out, $this->subChunkRequestLimit, VarInt::writeSignedInt(...));
+			if($this->subChunkRequestLimit !== null){
+				CommonTypes::putBool($out, true);
+				VarInt::writeSignedInt($out, $this->subChunkRequestLimit);
+			}else{
+				CommonTypes::putBool($out, false);
+			}
 
 			CommonTypes::putBool($out, $this->cacheEnabled);
 			//these are always written as of 26.40. Not sure why they don't just make an optional out of it since they seem

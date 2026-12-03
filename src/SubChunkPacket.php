@@ -68,7 +68,10 @@ class SubChunkPacket extends DataPacket implements ClientboundPacket{
 		if($protocolId >= ProtocolInfo::PROTOCOL_1_26_40){
 			$this->baseSubChunkPosition = SubChunkPosition::read($in);
 
-			$this->entries = CommonTypes::readList($in, fn(ByteBufferReader $in) => SubChunkPacketEntry::read($in, $protocolId, $this->cacheEnabled));
+			$this->entries = [];
+			for($i = 0, $count = VarInt::readUnsignedInt($in); $i < $count; ++$i){
+				$this->entries[] = SubChunkPacketEntry::read($in, $protocolId, $this->cacheEnabled);
+			}
 		}else{
 			$this->baseSubChunkPosition = SubChunkPosition::readVarInts($in);
 
@@ -86,7 +89,10 @@ class SubChunkPacket extends DataPacket implements ClientboundPacket{
 		if($protocolId >= ProtocolInfo::PROTOCOL_1_26_40){
 			$this->baseSubChunkPosition->write($out);
 
-			CommonTypes::writeList($out, $this->entries, fn(ByteBufferWriter $out, SubChunkPacketEntry $v) => $v->write($out, $protocolId, $this->cacheEnabled));
+			VarInt::writeUnsignedInt($out, count($this->entries));
+			foreach($this->entries as $entry){
+				$entry->write($out, $protocolId, $this->cacheEnabled);
+			}
 		}else{
 			$this->baseSubChunkPosition->writeVarInts($out);
 

@@ -17,6 +17,7 @@ namespace pocketmine\network\mcpe\protocol\serializer;
 use pmmp\encoding\Byte;
 use pmmp\encoding\ByteBufferReader;
 use pmmp\encoding\ByteBufferWriter;
+use function array_is_list;
 use function array_pad;
 use function array_slice;
 use function array_values;
@@ -26,6 +27,8 @@ use const PHP_INT_SIZE;
 
 class BitSet{
 	private const INT_BITS = PHP_INT_SIZE * 8;
+	private const INT_BITS_SHIFT = PHP_INT_SIZE === 8 ? 6 : 5;
+	private const INT_BITS_MASK = self::INT_BITS - 1;
 	private const SHIFT = 7;
 
 	/**
@@ -44,39 +47,29 @@ class BitSet{
 			$parts = array_pad($parts, $expectedPartsCount, 0);
 		}
 
-		$this->parts = array_values($parts);
+		$this->parts = array_is_list($parts) ? $parts : array_values($parts);
 	}
 
 	public function get(int $index) : bool{
-		[$partIndex, $bitIndex] = $this->getPartIndex($index);
-
-		return ($this->parts[$partIndex] & (1 << $bitIndex)) !== 0;
-	}
-
-	public function set(int $index, bool $value) : void{
-		[$partIndex, $bitIndex] = $this->getPartIndex($index);
-
-		if($value){
-			$this->parts[$partIndex] |= 1 << $bitIndex;
-		}else{
-			$this->parts[$partIndex] &= ~(1 << $bitIndex);
-		}
-	}
-
-	/**
-	 * Returns the part index and the bit index within that part for a given bit index.
-	 *
-	 * @return array{int, int}
-	 */
-	private function getPartIndex(int $index) : array{
-		if($index < 0 or $index >= $this->length){
+		if($index < 0 || $index >= $this->length){
 			throw new \InvalidArgumentException("Index out of bounds");
 		}
 
-		return [
-			intdiv($index, self::INT_BITS),
-			$index % self::INT_BITS
-		];
+		return ($this->parts[$index >> self::INT_BITS_SHIFT] & (1 << ($index & self::INT_BITS_MASK))) !== 0;
+	}
+
+	public function set(int $index, bool $value) : void{
+		if($index < 0 || $index >= $this->length){
+			throw new \InvalidArgumentException("Index out of bounds");
+		}
+
+		$partIndex = $index >> self::INT_BITS_SHIFT;
+		$bitMask = 1 << ($index & self::INT_BITS_MASK);
+		if($value){
+			$this->parts[$partIndex] |= $bitMask;
+		}else{
+			$this->parts[$partIndex] &= ~$bitMask;
+		}
 	}
 
 	/**
@@ -99,6 +92,7 @@ class BitSet{
 
 	public static function read(ByteBufferReader $in, int $length) : self{
 		$result = [0];
+		$expectedPartsCount = self::getExpectedPartsCount($length);
 
 		$currentIndex = 0;
 		$currentShift = 0;
@@ -117,11 +111,11 @@ class BitSet{
 			$currentShift = $nextShift;
 
 			if(($b & 0x80) === 0){
-				return new self($length, array_slice($result, 0, self::getExpectedPartsCount($length)));
+				return new self($length, count($result) > $expectedPartsCount ? array_slice($result, 0, $expectedPartsCount) : $result);
 			}
 		}
 
-		return new self($length, array_slice($result, 0, self::getExpectedPartsCount($length)));
+		return new self($length, count($result) > $expectedPartsCount ? array_slice($result, 0, $expectedPartsCount) : $result);
 	}
 
 	public function write(ByteBufferWriter $out, ?int $length = null) : void{

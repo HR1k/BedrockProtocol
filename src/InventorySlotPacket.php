@@ -50,8 +50,8 @@ class InventorySlotPacket extends DataPacket implements ClientboundPacket{
 		$this->windowId = VarInt::readUnsignedInt($in);
 		$this->inventorySlot = VarInt::readUnsignedInt($in);
 		if($protocolId >= ProtocolInfo::PROTOCOL_1_26_20){
-			$this->containerName = CommonTypes::readOptional($in, fn(ByteBufferReader $in) => FullContainerName::read($in, $protocolId));
-			$this->storage = CommonTypes::readOptional($in, fn(ByteBufferReader $in) => CommonTypes::getNetworkItemStackDescriptor($in, $protocolId));
+			$this->containerName = CommonTypes::getBool($in) ? FullContainerName::read($in, $protocolId) : null;
+			$this->storage = CommonTypes::getBool($in) ? CommonTypes::getNetworkItemStackDescriptor($in, $protocolId) : null;
 			$this->item = CommonTypes::getNetworkItemStackDescriptor($in, $protocolId);
 		}else{
 			if($protocolId >= ProtocolInfo::PROTOCOL_1_21_30){
@@ -72,8 +72,18 @@ class InventorySlotPacket extends DataPacket implements ClientboundPacket{
 		VarInt::writeUnsignedInt($out, $this->windowId);
 		VarInt::writeUnsignedInt($out, $this->inventorySlot);
 		if($protocolId >= ProtocolInfo::PROTOCOL_1_26_20){
-			CommonTypes::writeOptional($out, $this->containerName, fn(ByteBufferWriter $out, FullContainerName $v) => $v->write($out, $protocolId));
-			CommonTypes::writeOptional($out, $this->storage, fn(ByteBufferWriter $out, ItemStackWrapper $v) => CommonTypes::putNetworkItemStackDescriptor($out, $protocolId, $v));
+			if($this->containerName !== null){
+				CommonTypes::putBool($out, true);
+				$this->containerName->write($out, $protocolId);
+			}else{
+				CommonTypes::putBool($out, false);
+			}
+			if($this->storage !== null){
+				CommonTypes::putBool($out, true);
+				CommonTypes::putNetworkItemStackDescriptor($out, $protocolId, $this->storage);
+			}else{
+				CommonTypes::putBool($out, false);
+			}
 			CommonTypes::putNetworkItemStackDescriptor($out, $protocolId, $this->item);
 		}else{
 			if($this->containerName === null){

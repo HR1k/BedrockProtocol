@@ -33,6 +33,7 @@ use pocketmine\network\mcpe\protocol\types\PlayMode;
 use function assert;
 use function count;
 use function min;
+use const PHP_INT_SIZE;
 
 class PlayerAuthInputPacket extends DataPacket implements ServerboundPacket{
 	public const NETWORK_ID = ProtocolInfo::PLAYER_AUTH_INPUT_PACKET;
@@ -284,7 +285,12 @@ class PlayerAuthInputPacket extends DataPacket implements ServerboundPacket{
 				CommonTypes::readDummyOptional($in);
 			}
 			$this->inputFlags = new BitSet(PlayerAuthInputFlags::NUMBER_OF_FLAGS);
-			foreach(CommonTypes::readList($in, VarInt::readSignedInt(...)) as $flag){
+			$flagCount = VarInt::readUnsignedInt($in);
+			if($flagCount > PlayerAuthInputFlags::NUMBER_OF_FLAGS){
+				throw new PacketDecodeException("Too many input flags: $flagCount");
+			}
+			for($i = 0; $i < $flagCount; ++$i){
+				$flag = VarInt::readSignedInt($in);
 				if($flag < 0 || $flag >= PlayerAuthInputFlags::NUMBER_OF_FLAGS){
 					throw new PacketDecodeException("Input flag $flag is out of range");
 				}
@@ -297,12 +303,12 @@ class PlayerAuthInputPacket extends DataPacket implements ServerboundPacket{
 			//normalize to the current flag count, so that callers can always query any known flag
 			$legacyLength = self::getLegacyInputFlagsLength($protocolId);
 			$legacyFlags = BitSet::read($in, $legacyLength);
-			$this->inputFlags = new BitSet(PlayerAuthInputFlags::NUMBER_OF_FLAGS);
-			for($i = 0; $i < $legacyLength; ++$i){
-				if($legacyFlags->get($i)){
-					$this->inputFlags->set($i, true);
-				}
+			$parts = $legacyFlags->getParts();
+			$trailingBits = $legacyLength % (PHP_INT_SIZE * 8);
+			if($trailingBits !== 0 && count($parts) > 0){
+				$parts[count($parts) - 1] &= ~(-1 << $trailingBits);
 			}
+			$this->inputFlags = new BitSet(PlayerAuthInputFlags::NUMBER_OF_FLAGS, $parts);
 		}
 		$this->inputMode = InputMode::fromPacket(VarInt::readUnsignedInt($in));
 		$this->playMode = PlayMode::fromPacket(VarInt::readUnsignedInt($in));
@@ -316,19 +322,40 @@ class PlayerAuthInputPacket extends DataPacket implements ServerboundPacket{
 		$this->delta = CommonTypes::getVector3($in);
 		if($protocolId >= ProtocolInfo::PROTOCOL_1_26_40){
 			if($protocolId >= ProtocolInfo::PROTOCOL_1_26_50){
-				$this->itemInteractionData = CommonTypes::readOptional($in, fn(ByteBufferReader $in) => ItemInteractionData::read($in, $protocolId));
-				$this->itemStackRequest = CommonTypes::readOptional($in, fn(ByteBufferReader $in) => ItemStackRequest::read($in, $protocolId));
+				$this->itemInteractionData = CommonTypes::getBool($in) ? ItemInteractionData::read($in, $protocolId) : null;
+				$this->itemStackRequest = CommonTypes::getBool($in) ? ItemStackRequest::read($in, $protocolId) : null;
 
-				$this->blockActions = CommonTypes::readOptional($in, fn(ByteBufferReader $in) => CommonTypes::readList($in, fn(ByteBufferReader $in) => PlayerBlockAction::read($in, $protocolId)));
-				$vehicleRotation = CommonTypes::readOptional($in, CommonTypes::getVector2(...));
-				$vehicleActorUniqueId = CommonTypes::readOptional($in, CommonTypes::getActorUniqueId(...));
+				if(CommonTypes::getBool($in)){
+					$blockActions = [];
+					for($i = 0, $count = VarInt::readUnsignedInt($in); $i < $count; ++$i){
+						$blockActions[] = PlayerBlockAction::read($in, $protocolId);
+					}
+					$this->blockActions = $blockActions;
+				}else{
+					$this->blockActions = null;
+				}
+				$vehicleRotation = CommonTypes::getBool($in) ? CommonTypes::getVector2($in) : null;
+				$vehicleActorUniqueId = CommonTypes::getBool($in) ? CommonTypes::getActorUniqueId($in) : null;
 			}else{
-				$this->itemInteractionData = CommonTypes::readDoubleOptional($in, fn(ByteBufferReader $in) => ItemInteractionData::read($in, $protocolId));
-				$this->itemStackRequest = CommonTypes::readDoubleOptional($in, fn(ByteBufferReader $in) => ItemStackRequest::read($in, $protocolId));
+				CommonTypes::readDummyOptional($in);
+				$this->itemInteractionData = CommonTypes::getBool($in) ? ItemInteractionData::read($in, $protocolId) : null;
+				CommonTypes::readDummyOptional($in);
+				$this->itemStackRequest = CommonTypes::getBool($in) ? ItemStackRequest::read($in, $protocolId) : null;
 
-				$this->blockActions = CommonTypes::readDoubleOptional($in, fn(ByteBufferReader $in) => CommonTypes::readList($in, fn(ByteBufferReader $in) => PlayerBlockAction::read($in, $protocolId)));
-				$vehicleRotation = CommonTypes::readDoubleOptional($in, CommonTypes::getVector2(...));
-				$vehicleActorUniqueId = CommonTypes::readDoubleOptional($in, CommonTypes::getActorUniqueId(...));
+				CommonTypes::readDummyOptional($in);
+				if(CommonTypes::getBool($in)){
+					$blockActions = [];
+					for($i = 0, $count = VarInt::readUnsignedInt($in); $i < $count; ++$i){
+						$blockActions[] = PlayerBlockAction::read($in, $protocolId);
+					}
+					$this->blockActions = $blockActions;
+				}else{
+					$this->blockActions = null;
+				}
+				CommonTypes::readDummyOptional($in);
+				$vehicleRotation = CommonTypes::getBool($in) ? CommonTypes::getVector2($in) : null;
+				CommonTypes::readDummyOptional($in);
+				$vehicleActorUniqueId = CommonTypes::getBool($in) ? CommonTypes::getActorUniqueId($in) : null;
 			}
 			if($vehicleRotation !== null && $vehicleActorUniqueId !== null){
 				$this->vehicleInfo = new PlayerAuthInputVehicleInfo($vehicleRotation, $vehicleActorUniqueId);
@@ -378,12 +405,26 @@ class PlayerAuthInputPacket extends DataPacket implements ServerboundPacket{
 			}
 			$flagsArray = [];
 			$flagCount = min($this->inputFlags->getLength(), PlayerAuthInputFlags::NUMBER_OF_FLAGS);
-			for($i = 0; $i < $flagCount; ++$i){
-				if($this->inputFlags->get($i)){
-					$flagsArray[] = $i;
+			$intBits = PHP_INT_SIZE * 8;
+			foreach($this->inputFlags->getParts() as $partIndex => $word){
+				if($word === 0){
+					continue;
+				}
+				$base = $partIndex * $intBits;
+				if($base >= $flagCount){
+					break;
+				}
+				$limit = min($flagCount - $base, $intBits);
+				for($bit = 0; $bit < $limit; ++$bit){
+					if(($word & (1 << $bit)) !== 0){
+						$flagsArray[] = $base + $bit;
+					}
 				}
 			}
-			CommonTypes::writeList($out, $flagsArray, VarInt::writeSignedInt(...));
+			VarInt::writeUnsignedInt($out, count($flagsArray));
+			foreach($flagsArray as $flag){
+				VarInt::writeSignedInt($out, $flag);
+			}
 		}else{
 			//before 1.26.40, the presence of the optional fields below was determined by these flags
 			$inputFlags = clone $this->inputFlags;
@@ -412,17 +453,74 @@ class PlayerAuthInputPacket extends DataPacket implements ServerboundPacket{
 		CommonTypes::putVector3($out, $this->delta);
 		if($protocolId >= ProtocolInfo::PROTOCOL_1_26_40){
 			if($protocolId >= ProtocolInfo::PROTOCOL_1_26_50){
-				CommonTypes::writeOptional($out, $this->itemInteractionData, fn(ByteBufferWriter $out, ItemInteractionData $data) => $data->write($out, $protocolId));
-				CommonTypes::writeOptional($out, $this->itemStackRequest, fn(ByteBufferWriter $out, ItemStackRequest $request) => $request->write($out, $protocolId));
-				CommonTypes::writeOptional($out, $this->blockActions, fn(ByteBufferWriter $out, array $array) => CommonTypes::writeList($out, $array, fn(ByteBufferWriter $out, PlayerBlockAction $v) => $v->write($out, $protocolId)));
-				CommonTypes::writeOptional($out, $this->vehicleInfo?->getVehicleRotation(), CommonTypes::putVector2(...));
-				CommonTypes::writeOptional($out, $this->vehicleInfo?->getPredictedVehicleActorUniqueId(), CommonTypes::putActorUniqueId(...));
+				if($this->itemInteractionData !== null){
+					CommonTypes::putBool($out, true);
+					$this->itemInteractionData->write($out, $protocolId);
+				}else{
+					CommonTypes::putBool($out, false);
+				}
+				if($this->itemStackRequest !== null){
+					CommonTypes::putBool($out, true);
+					$this->itemStackRequest->write($out, $protocolId);
+				}else{
+					CommonTypes::putBool($out, false);
+				}
+				if($this->blockActions !== null){
+					CommonTypes::putBool($out, true);
+					VarInt::writeUnsignedInt($out, count($this->blockActions));
+					foreach($this->blockActions as $blockAction){
+						$blockAction->write($out, $protocolId);
+					}
+				}else{
+					CommonTypes::putBool($out, false);
+				}
+				if($this->vehicleInfo !== null){
+					CommonTypes::putBool($out, true);
+					CommonTypes::putVector2($out, $this->vehicleInfo->getVehicleRotation());
+					CommonTypes::putBool($out, true);
+					CommonTypes::putActorUniqueId($out, $this->vehicleInfo->getPredictedVehicleActorUniqueId());
+				}else{
+					CommonTypes::putBool($out, false);
+					CommonTypes::putBool($out, false);
+				}
 			}else{
-				CommonTypes::writeDoubleOptional($out, $this->itemInteractionData, fn(ByteBufferWriter $out, ItemInteractionData $data) => $data->write($out, $protocolId));
-				CommonTypes::writeDoubleOptional($out, $this->itemStackRequest, fn(ByteBufferWriter $out, ItemStackRequest $request) => $request->write($out, $protocolId));
-				CommonTypes::writeDoubleOptional($out, $this->blockActions, fn(ByteBufferWriter $out, array $array) => CommonTypes::writeList($out, $array, fn(ByteBufferWriter $out, PlayerBlockAction $v) => $v->write($out, $protocolId)));
-				CommonTypes::writeDoubleOptional($out, $this->vehicleInfo?->getVehicleRotation(), CommonTypes::putVector2(...));
-				CommonTypes::writeDoubleOptional($out, $this->vehicleInfo?->getPredictedVehicleActorUniqueId(), CommonTypes::putActorUniqueId(...));
+				CommonTypes::writeDummyOptional($out);
+				if($this->itemInteractionData !== null){
+					CommonTypes::putBool($out, true);
+					$this->itemInteractionData->write($out, $protocolId);
+				}else{
+					CommonTypes::putBool($out, false);
+				}
+				CommonTypes::writeDummyOptional($out);
+				if($this->itemStackRequest !== null){
+					CommonTypes::putBool($out, true);
+					$this->itemStackRequest->write($out, $protocolId);
+				}else{
+					CommonTypes::putBool($out, false);
+				}
+				CommonTypes::writeDummyOptional($out);
+				if($this->blockActions !== null){
+					CommonTypes::putBool($out, true);
+					VarInt::writeUnsignedInt($out, count($this->blockActions));
+					foreach($this->blockActions as $blockAction){
+						$blockAction->write($out, $protocolId);
+					}
+				}else{
+					CommonTypes::putBool($out, false);
+				}
+				if($this->vehicleInfo !== null){
+					CommonTypes::writeDummyOptional($out);
+					CommonTypes::putBool($out, true);
+					CommonTypes::putVector2($out, $this->vehicleInfo->getVehicleRotation());
+					CommonTypes::writeDummyOptional($out);
+					CommonTypes::putBool($out, true);
+					CommonTypes::putActorUniqueId($out, $this->vehicleInfo->getPredictedVehicleActorUniqueId());
+				}else{
+					CommonTypes::writeDummyOptional($out);
+					CommonTypes::putBool($out, false);
+					CommonTypes::writeDummyOptional($out);
+					CommonTypes::putBool($out, false);
+				}
 			}
 		}else{
 			if($this->itemInteractionData !== null){
