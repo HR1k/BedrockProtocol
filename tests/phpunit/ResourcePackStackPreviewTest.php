@@ -78,8 +78,9 @@ final class ResourcePackStackPreviewTest extends TestCase{
 		self::encode($packet, ProtocolInfo::PROTOCOL_1_26_70_PREVIEW_26);
 	}
 
-	public function testPreviewAcceptedForDirectServerTesting() : void{
-		self::assertSame(ProtocolInfo::PROTOCOL_1_26_60, ProtocolInfo::CURRENT_PROTOCOL);
+	public function test2259IsCurrentAnd2225RemainsAccepted() : void{
+		self::assertSame(2259, ProtocolInfo::CURRENT_PROTOCOL);
+		self::assertContains(2225, ProtocolInfo::ACCEPTED_PROTOCOL);
 		self::assertContains(ProtocolInfo::PROTOCOL_1_26_70_PREVIEW_26, ProtocolInfo::ACCEPTED_PROTOCOL);
 	}
 }
