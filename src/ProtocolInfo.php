@@ -32,23 +32,22 @@ final class ProtocolInfo{
 	 */
 
 	/** Actual Minecraft: PE protocol version */
-	public const CURRENT_PROTOCOL = self::PROTOCOL_1_26_60;
+	public const CURRENT_PROTOCOL = self::PROTOCOL_1_26_70_PREVIEW_26;
 	public const ACCEPTED_PROTOCOL = [
 		// Minimum supported client: 26.40 (wire protocol 2168, shared with 26.44).
 		self::PROTOCOL_1_26_44,
 		self::PROTOCOL_1_26_45,
 		self::PROTOCOL_1_26_50,
+		self::PROTOCOL_1_26_60,
 		self::CURRENT_PROTOCOL,
-		// Direct-server preview testing only; the default server network version remains 26.60.
-		self::PROTOCOL_1_26_70_PREVIEW_26,
 	];
 
 	/** Display version shown in the server logs. This should match the version on the game's home screen. */
 	public const MINECRAFT_VERSION = 'v26.70';
 	/** Version sent on the network for client side compatibility checks. This may differ from the display version. */
-	public const MINECRAFT_VERSION_NETWORK = '1.26.60';
+	public const MINECRAFT_VERSION_NETWORK = '1.26.70';
 
-	/** Preview protocol numbers for wire format gates; clients are NOT accepted until all changes are implemented. */
+	/** Preview protocol numbers for wire format gates; only entries in ACCEPTED_PROTOCOL are accepted. */
 	public const PROTOCOL_1_26_70_PREVIEW_26 = 2259;
 	public const PROTOCOL_1_26_70_PREVIEW_23 = 2250;
 	public const PROTOCOL_1_26_70_PREVIEW_22 = 2239;
