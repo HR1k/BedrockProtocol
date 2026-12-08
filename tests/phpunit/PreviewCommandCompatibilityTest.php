@@ -74,8 +74,9 @@ final class PreviewCommandCompatibilityTest extends TestCase{
 		self::assertNull($message->rawMessage);
 	}
 
-	public function testDefaultProtocolRemainsLegacyWithPreviewAvailable() : void{
-		self::assertSame(2225, ProtocolInfo::CURRENT_PROTOCOL);
+	public function test2259IsCurrentAnd2225RemainsAccepted() : void{
+		self::assertSame(2259, ProtocolInfo::CURRENT_PROTOCOL);
+		self::assertContains(2225, ProtocolInfo::ACCEPTED_PROTOCOL);
 		self::assertContains(2259, ProtocolInfo::ACCEPTED_PROTOCOL);
 	}
 }
