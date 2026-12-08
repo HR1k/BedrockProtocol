@@ -49,8 +49,9 @@ final class ServerJoinInfoPreviewTest extends TestCase{
 		}
 	}
 
-	public function testExistingProtocolAvailabilityIsUnchanged() : void{
-		self::assertSame(ProtocolInfo::PROTOCOL_1_26_60, ProtocolInfo::CURRENT_PROTOCOL);
+	public function test2259IsCurrentAnd2225RemainsAccepted() : void{
+		self::assertSame(2259, ProtocolInfo::CURRENT_PROTOCOL);
+		self::assertContains(2225, ProtocolInfo::ACCEPTED_PROTOCOL);
 		self::assertContains(ProtocolInfo::PROTOCOL_1_26_70_PREVIEW_26, ProtocolInfo::ACCEPTED_PROTOCOL);
 	}
 }
